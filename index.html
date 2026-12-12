@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>採掘ゲーム</title>
+<meta name="claude:search" content="鉱石をツルハシでクリックして採掘する2D放置系の作業ゲーム。ツルハシの耐久バーが減って壊れたら無料で買い直し、集めた鉱石を取引画面でコインに換える。クリッカー、インクリメンタルゲーム風。">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#1b1e26;--panel:#252a35;--line:#363d4d;--text:#e8ebf2;--sub:#98a1b5;--acc:#4ade80;--gold:#fbbf24;color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#e9edf3;--panel:#fff;--line:#cfd6e2;--text:#1d2330;--sub:#5d6678;color-scheme:light}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--text);font-family:system-ui,"Hiragino Sans","Yu Gothic",sans-serif;display:flex;user-select:none;-webkit-user-select:none}
+#side{width:220px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:8px;gap:6px}
+.tab{padding:14px 12px;border-radius:8px;background:transparent;border:1px solid transparent;color:var(--text);font:inherit;font-size:20px;cursor:pointer;text-align:left}
+.tab.on{background:var(--line);border-color:var(--acc)}
+#main{flex:1;display:flex;flex-direction:column;min-width:0;overflow-y:auto;background:#6b4426}
+#top{display:flex;gap:16px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel);flex-wrap:wrap}
+#exp{flex:1;min-width:120px}
+.xbar{height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:4px}
+.xbar i{display:block;height:100%;width:0;background:#60a5fa;transition:width .2s}
+#mid{flex:1;display:flex;min-height:260px}#stage{flex:1;position:relative;overflow:hidden;min-height:260px;background:radial-gradient(ellipse 90px 55px at 12% 28%,rgba(38,20,9,.6),transparent 72%),radial-gradient(ellipse 120px 70px at 34% 82%,rgba(38,20,9,.55),transparent 72%),radial-gradient(ellipse 70px 90px at 58% 18%,rgba(38,20,9,.5),transparent 72%),radial-gradient(ellipse 110px 60px at 82% 70%,rgba(38,20,9,.6),transparent 72%),radial-gradient(ellipse 60px 40px at 92% 20%,rgba(38,20,9,.5),transparent 72%),radial-gradient(ellipse 50px 35px at 6% 74%,rgba(38,20,9,.5),transparent 72%),radial-gradient(ellipse 80px 50px at 48% 50%,rgba(120,80,45,.35),transparent 72%),#6b4426}#up{width:260px;padding:10px;overflow-y:auto}#up h3{margin:0 0 8px;font-size:14px}#ulist{display:flex;flex-direction:column;gap:8px}.ub{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:16px 18px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;font-size:16px;cursor:pointer;text-align:left;width:100%}.ub small{color:inherit;opacity:.8;font-size:13px}.ub:disabled{opacity:.5;cursor:not-allowed}.ub:not(:disabled){border-color:var(--acc)}
+#scene{position:absolute;left:calc(var(--sx,46%) + 82px*var(--k,1.5));top:calc(50% - 16px*var(--k,1.5));width:0;height:0;transform:scale(var(--k,1.5));transform-origin:0 0}#ore{position:absolute;left:0;top:0;width:120px;height:120px;transform:translate(-50%,-50%)}
+#pick{position:absolute;left:-225px;top:-75px;width:120px;height:160px}
+#rot{position:absolute;inset:0;transform-origin:50% 100%}
+#dur{position:absolute;left:10px;right:10px;top:172px;height:14px;background:var(--line);border:2px solid #000;border-radius:7px;overflow:hidden}
+#dur i{display:block;height:100%;width:100%;background:#22c55e;transition:width .15s}
+#msg{position:absolute;left:0;right:0;bottom:8px;text-align:center;color:var(--sub);font-size:14px;pointer-events:none}
+.fx{position:absolute;pointer-events:none;border-radius:50%}
+.fl{position:absolute;pointer-events:none;font-weight:700;color:var(--gold);text-shadow:0 1px 2px #000a;white-space:nowrap}
+#bottom{padding:0 0 14px 14px;display:flex;flex-direction:row;gap:14px;align-items:flex-end}
+#btabs{display:flex;border-bottom:1px solid var(--line)}
+#btabs button{flex:1;padding:10px;background:none;border:0;border-bottom:3px solid transparent;color:var(--sub);font:inherit;cursor:pointer}
+#btabs button.on{color:var(--text);border-bottom-color:var(--acc)}
+.pane{display:flex;padding:0;gap:12px;align-items:flex-end;flex-wrap:wrap}
+.pane.on{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px 14px;display:flex;gap:12px;align-items:center}
+.btn{padding:8px 16px;border-radius:8px;border:0;background:var(--acc);color:#052e16;font:inherit;font-weight:700;cursor:pointer}
+.btn:disabled{background:var(--line);color:var(--sub);cursor:not-allowed}
+#lside{position:absolute;left:12px;top:12px;z-index:5;display:flex;flex-direction:column;gap:10px;width:156px;align-items:flex-start}#blast{flex:none;width:156px;height:156px;border:2px solid var(--gold);border-radius:20px;background:var(--panel);padding:10px;display:flex;flex-direction:column;gap:6px;z-index:5;font-size:13px}#blast small{color:var(--sub);line-height:1.4;flex:1;font-size:11px}.ub.destroy{border-color:#ef4444;color:#ef4444;font-weight:700;align-items:center}.ub.destroy:not(:disabled){border-color:#ef4444}
+#mb{margin:0 0 8px;padding:3px 8px;border-radius:6px;border:1px solid var(--acc);background:none;color:var(--text);font:inherit;font-size:12px;cursor:pointer}
+#savev{flex:1;padding:16px;display:flex;flex-direction:column;gap:10px;overflow:auto}#savev textarea{width:100%;height:90px;border-radius:8px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:12px monospace;padding:8px;user-select:text;-webkit-user-select:text;resize:vertical}#smsg{color:var(--sub);font-size:13px}
+#speedv{flex:1;padding:16px;display:flex;flex-direction:column;gap:12px;overflow:auto}#nrng{width:100%;max-width:360px}#speedv small{color:var(--sub)}
+#turn{display:none;position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);align-items:center;justify-content:center;text-align:center;font-size:18px}.ti{font-size:56px;margin-bottom:12px;animation:tr 2.4s ease-in-out infinite}@keyframes tr{0%,30%{transform:rotate(0)}60%,100%{transform:rotate(-90deg)}}@media (orientation:portrait) and (pointer:coarse) and (max-width:900px){#turn{display:flex}}
+#msg{display:none}#buy{flex:1;min-width:0}#blist{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;width:100%}#blist .card{flex-direction:row;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;font-size:14px}.bi{display:flex;flex-direction:column;gap:2px;text-align:left}#blist .btn{width:auto;min-width:76px;align-self:stretch;padding:6px 10px;line-height:1.6}#tbox{width:200px;height:200px;border:1px solid var(--line);border-right:0;border-radius:14px 0 0 14px;background:var(--panel);padding:14px;display:flex;flex-direction:column;justify-content:center;gap:12px;text-align:center;font-size:20px}#tbox .btn{padding:12px 8px;font-size:15px}
+#stage{background:none}#achv,#speedv,#savev{background:var(--bg)}#rot svg{overflow:visible}
+#gbar{position:relative;width:100%;max-width:480px;height:36px;border:2px solid var(--line);border-radius:6px;background:var(--panel);overflow:hidden}#gfill{display:block;height:100%;width:0;background:#38bdf8;transition:width .2s}
+#incb{width:156px;background:#f97316;color:#1c0a00;padding:12px;font-size:16px}#inclist{width:300px;padding:8px;background:var(--panel);border:1px solid var(--line);border-radius:12px;display:flex;flex-direction:column;gap:8px;max-height:60vh;overflow:auto}.ih{font-size:12px;color:var(--sub)}.incb{font-size:14px!important;padding:10px 12px!important;background:var(--bg)!important}
+.hide{display:none!important}#achv{flex:1;padding:16px;display:flex;flex-direction:column;gap:14px;overflow:auto}#agrid{display:flex;flex-wrap:wrap;gap:10px}.ai{width:64px;height:64px;border-radius:12px;border:2px solid var(--line);background:var(--panel);font-size:30px;display:grid;place-items:center;cursor:pointer}.ai.lock{filter:grayscale(1);opacity:.4}.ai.on{border-color:var(--gold)}#adesc{min-height:60px;padding:12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--sub)}#pop{position:fixed;inset:0;background:rgba(0,0,0,.6);align-items:center;justify-content:center;z-index:50;cursor:pointer;padding:20px}.pc{display:flex;gap:16px;align-items:center;background:var(--panel);border:2px solid var(--gold);border-radius:14px;padding:20px 24px;max-width:420px}.pi{font-size:48px}.pc small{color:var(--sub)}.rw{color:var(--gold);margin-top:4px}
+@media (max-width:600px){#side{width:140px}#up{width:150px}}
+</style>
+</head>
+<body>
+<nav id="side"><button class="tab on" data-v="mine">⛏ 採掘</button><button class="tab" data-v="ach">🏆 実績</button><button class="tab" data-v="speed">⚡ スピード</button><button class="tab" data-v="save">💾 セーブ</button></nav>
+<div id="main">
+  <div id="top">
+    <div>🪙 <b id="coin">0</b></div>
+    <div>🪨 <b id="ores">0</b></div>
+    <div>💎 MnP <b id="mnp">0</b></div>
+    <div id="exp"><span>採掘Lv <b id="lv">1</b>（速度×<b id="spd">1</b>）　EXP <span id="xt">0/10</span></span><div class="xbar"><i id="xb"></i></div></div>
+  </div>
+  <div id="mid"><div id="stage"><div id="lside"><div id="blast" class="hide"><b>💥 爆破</b><small id="bt"></small><button class="btn" id="bb">爆破する</button></div><div id="inc" class="hide"><button class="btn" id="incb">焼却</button><div id="inclist" class="hide"></div></div></div><div id="scene">
+    <div id="pick">
+      <div id="rot">
+        <svg viewBox="0 0 120 160" width="120" height="160">
+          <rect x="54" y="30" width="12" height="130" rx="4" fill="#a16207" stroke="#000" stroke-width="3"/>
+          <path id="head" d="M12 40 Q60 -2 108 40 L100 44 Q60 14 20 44 Z" fill="#b45309" stroke="#000" stroke-width="3" stroke-linejoin="round"/>
+        </svg>
+      </div>
+      <div id="dur"><i></i></div>
+    </div>
+    <svg id="ore" viewBox="0 0 120 120">
+      <polygon points="18,88 12,52 38,20 80,14 108,42 104,84 70,108 36,106" fill="#6b7280" stroke="#374151" stroke-width="3"/>
+      <polygon points="40,30 60,50 38,66" fill="#9ca3af"/>
+      <polygon points="76,36 94,52 74,64" fill="#38bdf8"/><polygon points="50,74 66,70 70,92 52,94" fill="#38bdf8"/>
+      <polygon points="26,70 36,74 30,88" fill="#7dd3fc"/>
+    </svg></div>
+    <div id="msg">自動で採掘中…</div>
+  </div>
+  <div id="up"><div><button id="mb" class="hide">1個購入</button></div><div id="ulist"></div></div></div>
+  <div id="achv" class="hide"><div id="agrid"></div><div id="adesc">アイコンにカーソルを合わせる（またはタップ）と説明が出ます</div></div>
+  <div id="speedv" class="hide"><b>スピード</b><div>スピードゲージ: <b id="gtxt">0:00:00</b> / 1:00:00</div><div id="gbar"><i id="gfill"></i></div><div>倍速 ×<b id="nval">1</b>　（毎秒 <b id="nuse">0</b> 秒消費）</div><input type="range" id="nrng" min="1" max="10" value="1"><div id="gstat"></div><small>オフライン時間の半分がゲージになります。×n倍速は毎秒 n−1 秒ぶんを消費し、ゲージが切れると等倍に戻ります。</small></div>
+  <div id="savev" class="hide"><b>セーブ</b><textarea id="scode" readonly></textarea><div><button class="btn" id="scopy">コピー</button> <button class="btn" id="sren">コード更新</button></div><b>ロード</b><textarea id="lcode" placeholder="セーブコードを貼り付け"></textarea><div><button class="btn" id="load">ロード</button></div><div id="smsg"></div></div>
+  <div id="bottom">
+    
+    <div class="pane on" id="buy">
+      <div id="blist"></div>
+      
+    </div>
+    <div class="pane" id="trade">
+      <div id="tbox"><div>🪨×1 = 🪙×1</div><button class="btn" id="sell1">1個売る</button><button class="btn" id="sellAll">すべて売る</button></div>
+    </div>
+  </div>
+</div>
+<div id="turn"><div><div class="ti">📱</div><div>画面を横にしてください</div></div></div>
+<div id="pop" style="display:none"></div>
+<script>
+const $=id=>document.getElementById(id);
+let S={coin:0,ore:0,mnp:0,up:[0,0,0,0,0],cap:[20,20,20,20,20],base:[1,1,1,1,1],best:[0,0,0,0,0],expMul:1,maxBuy:false,gauge:0,spdN:1,incOn:false,blastLast:0,inc:[0,0,0],blastOn:false,cur:0,ach:{},lv:1,exp:0,dur:10,broken:false,busy:false};
+let K=1.5,sgUp='',sgBuy='';
+const stage=$('stage'),pick=$('pick'),rot=$('rot'),ore=$('ore');
+function ui(){
+  $('coin').textContent=fmt(S.coin);$('ores').textContent=fmt(S.ore);$('mnp').textContent=fmt(S.mnp);$('lv').textContent=S.lv;$('spd').textContent=fmt(1.2**(S.lv-1)*spd()*spdF());
+  const need=S.lv*10;$('xt').textContent=fmt(S.exp)+'/'+need;$('xb').style.width=(S.exp/need*100)+'%';
+  $('dur').firstElementChild.style.width=(S.dur/maxDur(S.cur)*100)+'%';
+  renderUp();renderBuy();$('blast').classList.toggle('hide',!S.blastOn);$('bt').innerHTML='コイン・鉱石・MnP・採掘Lv・強化を全て失う。<br>採掘Lvの上がり方 ×'+fp(S.expMul)+' → ×'+fp(S.lv*0.1)+(S.blastLast?'<br>前回Lv '+S.blastLast:'');$('inc').classList.toggle('hide',!S.incOn);$('bb').disabled=S.lv<S.blastLast;renderInc();$('mb').classList.toggle('hide',!S.ach.boom);$('mb').textContent=S.maxBuy?'最大購入':'1個購入';fit();
+  $('sell1').disabled=$('sellAll').disabled=S.ore<0.005;
+  pick.style.opacity=S.broken?0.15:1;
+}
+function bt(p){document.querySelectorAll('#btabs button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));
+  document.querySelectorAll('.pane').forEach(e=>e.classList.toggle('on',e.id===p));}
+document.querySelectorAll('#btabs button').forEach(b=>b.onclick=()=>bt(b.dataset.p));
+function pos(el){const s=stage.getBoundingClientRect(),r=el.getBoundingClientRect();return{x:r.left-s.left,y:r.top-s.top,w:r.width,h:r.height}}
+function burst(y){
+  const o=pos(ore),cx=o.x+14*K,cy=o.y+o.h*0.45;
+  for(let i=0;i<12;i++){
+    const d=document.createElement('div');d.className='fx';
+    const s=4+Math.random()*5;d.style.cssText+=`width:${s}px;height:${s}px;left:${cx}px;top:${cy}px;background:${i%2?'#fde047':'#7dd3fc'}`;
+    stage.appendChild(d);
+    const a=(Math.random()*Math.PI)-Math.PI/2+Math.PI*0.0,sp=30+Math.random()*50;
+    const dx=Math.cos(a)*-sp*0.6+(Math.random()*60-10),dy=Math.sin(a)*sp+(Math.random()*20);
+    d.animate([{transform:'translate(0,0)',opacity:1},{transform:`translate(${dx}px,${dy}px)`,opacity:0}],{duration:450,easing:'ease-out'}).onfinish=()=>d.remove();
+  }
+  const t=document.createElement('div');t.className='fl';t.textContent='+'+fmt(y)+' 鉱石 / +'+fp(expGain())+' EXP';
+  t.style.left=(o.x+o.w/2-50)+'px';t.style.top=(o.y-10)+'px';stage.appendChild(t);
+  t.animate([{transform:'translateY(0)',opacity:1},{transform:'translateY(-40px)',opacity:0}],{duration:800}).onfinish=()=>t.remove();
+  ore.animate([{transform:'translate(-50%,-50%)'},{transform:'translate(calc(-50% + 5px),-50%) scale(.96)'},{transform:'translate(-50%,-50%)'}],{duration:140});
+}
+function addExp(){
+  S.exp+=expGain();
+  while(S.exp>=S.lv*10){S.exp-=S.lv*10;S.lv++;const g=1.1**(S.lv-2);S.mnp+=g;if(S.lv>=400)S.incOn=true;$('msg').textContent='採掘レベルが '+S.lv+' に上がった！MnP +'+fmt(g);unlock('lvup');}
+}
+async function dig(){
+  if(S.busy||S.broken)return;S.busy=true;const y=yieldPer();
+  await rot.animate([{transform:'rotate(0)'},{transform:'rotate(38deg)'}],{duration:Math.max(30,cyc()*.25),easing:'ease-in',fill:'forwards'}).finished;
+  burst(y);S.ore+=y;S.dur--;unlock('mine');addExp();ui();
+  await rot.animate([{transform:'rotate(38deg)'},{transform:'rotate(0)'}],{duration:Math.max(40,cyc()*.3),easing:'ease-out',fill:'forwards'}).finished;
+  rot.getAnimations().forEach(a=>a.cancel());
+  if(S.dur<=0){S.broken=true;$('msg').textContent='ツルハシが壊れた！下の購入から新しいツルハシを入手しよう';}
+  else if(!$('msg').textContent.includes('レベル'))$('msg').textContent='自動で採掘中…';
+  S.busy=false;ui();
+}
+const cyc=()=>1500/1.2**(S.lv-1)/spd()/spdF();
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+async function loop(){for(;;){if(S.broken){await sleep(200);continue;}await dig();await sleep(cyc()*.45);}}
+
+
+$('sell1').onclick=()=>{const n=Math.min(1,S.ore);if(n>0)unlock('sell');S.ore-=n;S.coin+=n;ui();};
+$('sellAll').onclick=()=>{if(S.ore>0)unlock('sell');S.coin+=S.ore;S.ore=0;ui();};
+const fmt=n=>n.toFixed(2).replace(/\.?0+$/,'');
+const TIERS=[['木',0.3],['石',3],['鉄',30],['金',300],['ダイヤ',3000]];
+const costOf=i=>TIERS[i][1]*1.05**S.up[i];
+const yieldPer=()=>(S.cur+1)*(1+0.1*S.up[S.cur])*S.base[S.cur]*oreF();
+function buyUp(i){
+  let n=0;
+  do{const c=costOf(i);if(S.up[i]>=S.cap[i]||S.mnp<c-1e-9)break;S.mnp=Math.max(0,S.mnp-c);S.up[i]++;n++;}while(S.maxBuy);
+  if(n){S.best[i]=Math.max(S.best[i],S.up[i]);if(i===3)S.blastOn=true;ui();}
+}
+function renderUp(){
+  const sg=[S.up,S.cap,S.best,TIERS.map((t,i)=>S.mnp>=costOf(i)-1e-9)].join('|');if(sg===sgUp)return;sgUp=sg;const box=$('ulist');box.innerHTML='';
+  TIERS.forEach((t,i)=>{
+    if(i>0&&S.best[i-1]<10)return;
+    const c=costOf(i),b=document.createElement('button');
+    if(S.up[i]>=S.cap[i]){b.className='ub destroy';b.innerHTML='破壊';b.title=t[0]+'のツルハシ：強化をリセット／鉱石の基礎値×1.1／強化上限+10';b.onclick=()=>{S.up[i]=0;S.cap[i]+=10;S.base[i]*=1.1;ui();};paint(b,i);box.appendChild(b);return;}
+    b.className='ub';b.disabled=S.mnp<c-1e-9;
+    b.innerHTML='<span>'+t[0]+'のツルハシ Lv'+S.up[i]+'/'+S.cap[i]+'</span><small>必要 '+fmt(c)+' MnP</small>';
+    b.onclick=()=>buyUp(i);
+    paint(b,i);box.appendChild(b);
+  });
+}
+const maxDur=i=>10*2**i;
+const TXT=['#fff','#111','#111','#111','#111'];
+const lite=h=>{const n=parseInt(h.slice(1),16),m=v=>Math.round(v+(255-v)*.45);return 'rgb('+m(n>>16)+','+m((n>>8)&255)+','+m(n&255)+')';};
+function paint(el,i){el.style.background=COL[i];el.style.color=TXT[i];el.style.border='3px solid '+lite(COL[i]);}
+const PRICE=[0,20,240,2880,34560],COL=['#b45309','#9ca3af','#e5e7eb','#fbbf24','#67e8f9'];
+function renderBuy(){
+  $('head').setAttribute('fill',COL[S.cur]);
+  const sg=[S.best,S.cur,S.broken,PRICE.map(p=>S.coin>=p-1e-9)].join('|');if(sg===sgBuy)return;sgBuy=sg;const box=$('blist');box.innerHTML='';
+  TIERS.forEach((t,i)=>{
+    if(i>0&&S.best[i]<1)return;
+    const d=document.createElement('div');d.className='card';
+    d.innerHTML='<div class="bi"><b>'+t[0]+'のツルハシ</b><span>耐久：'+maxDur(i)+'</span><span>基礎採掘：'+(i+1)+'</span><span>基礎EXP：'+2**i+'</span></div>';
+    const b=document.createElement('button');b.className='btn';b.innerHTML='<div>'+(PRICE[i]?'🪙'+PRICE[i]:'無料')+'</div><div>購入</div>';
+    b.disabled=!S.broken||S.coin<PRICE[i]-1e-9;
+    b.onclick=()=>{if(!S.broken||S.coin<PRICE[i]-1e-9)return;S.coin=Math.max(0,S.coin-PRICE[i]);S.cur=i;if(i===3)unlock('gold');S.dur=maxDur(i);S.broken=false;$('msg').textContent=t[0]+'のツルハシを手に入れた';ui();};
+    d.style.gridColumn=(i%3)+1;d.style.gridRow=i<3?1:2;paint(d,i);d.appendChild(b);box.appendChild(d);
+  });
+}
+const ACH=[
+  {id:'mine',icon:'⛏',name:'はじめての採掘',desc:'初めて鉱石を採掘した'},
+  {id:'lvup',icon:'⭐',name:'はじめての成長',desc:'採掘レベルが初めて上がった',gauge:600,rtxt:'報酬: スピードゲージ10分'},
+  {id:'sell',icon:'🪙',name:'はじめての取引',desc:'初めて鉱石を売却した'},
+  {id:'gold',icon:'🥇',name:'壊れやすくはなってないよ！',desc:'金のツルハシを初めて購入した'},
+  {id:'boom',icon:'💥',name:'ドカーン！',desc:'初めて爆破した',rtxt:'報酬: 最大購入モード'}
+];
+let aq=[];
+function unlock(id){
+  if(S.ach[id])return;S.ach[id]=1;
+  const a=ACH.find(x=>x.id===id);if(a.reward)S.mnp+=a.reward;if(a.gauge)S.gauge=Math.min(3600,S.gauge+a.gauge);
+  aq.push(a);showPop();renderAch();
+}
+function showPop(){
+  const p=$('pop');if(p.style.display==='flex'||!aq.length)return;
+  const a=aq.shift();
+  p.innerHTML='<div class="pc"><div class="pi">'+a.icon+'</div><div><b>実績解除！ '+a.name+'</b><div>'+a.desc+'</div>'+(a.rtxt?'<div class="rw">'+a.rtxt+'</div>':'')+'<small>タップで閉じる</small></div></div>';
+  p.style.display='flex';
+}
+$('pop').onclick=()=>{$('pop').style.display='none';showPop();};
+function renderAch(){
+  const g=$('agrid');g.innerHTML='';
+  ACH.forEach(a=>{
+    const d=document.createElement('div');d.className='ai '+(S.ach[a.id]?'on':'lock');d.textContent=a.icon;
+    const show=()=>{$('adesc').innerHTML='<b style="color:var(--text)">'+a.name+(S.ach[a.id]?'':'（未達成）')+'</b><div>'+a.desc+'</div>'+(a.rtxt?'<div class="rw">'+a.rtxt+'</div>':'');};
+    d.onmouseenter=show;d.onclick=show;g.appendChild(d);
+  });
+}
+const scene=$('scene');
+function fit(){const lo=S.blastOn||S.incOn,w=lo?520:330;K=Math.max(.6,Math.min(1.7,stage.clientWidth/w,stage.clientHeight/235));scene.style.setProperty('--k',K);scene.style.setProperty('--sx',lo?'56%':'46%');}
+addEventListener('resize',fit);
+document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===b));
+  const m=b.dataset.v==='mine';
+  $('mid').classList.toggle('hide',!m);$('bottom').classList.toggle('hide',!m);$('achv').classList.toggle('hide',b.dataset.v!=='ach');$('savev').classList.toggle('hide',b.dataset.v!=='save');if(b.dataset.v==='save')$('scode').value=makeCode();$('speedv').classList.toggle('hide',b.dataset.v!=='speed');
+  if(m)fit();
+});
+$('mb').onclick=()=>{S.maxBuy=!S.maxBuy;ui();};
+const fp=n=>String(Number(n.toPrecision(3)));
+let armed=false;
+$('bb').onclick=()=>{
+  const b=$('bb');if(S.lv<S.blastLast)return;
+  if(!armed){armed=true;b.textContent='本当に？';setTimeout(()=>{armed=false;b.textContent='爆破する';},3000);return;}
+  armed=false;b.textContent='爆破する';
+  S.expMul=S.lv*0.1;S.blastLast=S.lv;
+  Object.assign(S,{coin:0,ore:0,mnp:0,lv:1,exp:0,up:[0,0,0,0,0],cap:[20,20,20,20,20],base:[1,1,1,1,1],best:[0,0,0,0,0],blastOn:false,cur:0,dur:10,broken:false});unlock('boom');
+  $('msg').textContent='爆破した！';ui();
+};
+const AL='0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ/.,-|+:',SH=7;
+const caesar=(s,k)=>[...s].map(c=>{const i=AL.indexOf(c);return i<0?c:AL[(i+k+AL.length*2)%AL.length]}).join('');
+const hash=s=>{let h=2166136261;for(const c of s){h^=c.charCodeAt(0);h=Math.imul(h,16777619)>>>0;}return h.toString(16);};
+// セーブ形式: 先頭はバージョン。新要素は必ずフィールドの末尾に足してVERを上げる。読込時に無いフィールドは初期値になる。
+const VER=4,KEY=87874148480;
+const SEED=((KEY%4294967296)^Math.floor(KEY/4294967296))>>>0;
+function rng(a){return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0);};}
+function keyed(s,dir){const r=rng(SEED),L=AL.length;return [...s].map(c=>{const k=r()%L,i=AL.indexOf(c);return i<0?c:AL[(i+dir*k+L)%L];}).join('');}
+function decodeAny(c){
+  c=c.trim();
+  let d=caesar(keyed(c,-1),-SH),i=d.lastIndexOf('|');
+  if(i>=0){const q=d.slice(0,i);if(hash(q+KEY)===d.slice(i+1))return{f:q.split('/')};}
+  d=caesar(c,-SH);i=d.lastIndexOf('|');
+  if(i>=0){const q=d.slice(0,i);if(hash(q)===d.slice(i+1)){const f=q.split('/');if(f.length===16)return{f:['1'].concat(f)};}}
+  return null;
+}
+function makeCode(){
+  const f=[VER,S.coin,S.ore,S.mnp,S.lv,S.exp,S.dur,S.broken?1:0,S.cur,S.expMul,S.maxBuy?1:0,S.blastOn?1:0,S.up.join(','),S.cap.join(','),S.base.join(','),S.best.join(','),Object.keys(S.ach).join(','),Date.now(),S.gauge,S.spdN,S.incOn?1:0,S.blastLast,S.inc.join(',')];
+  const p=f.join('/');return keyed(caesar(p+'|'+hash(p+KEY),SH),1);
+}
+function loadCode(c){
+  try{
+    const r=decodeAny(c);if(!r)throw 0;const f=r.f;
+    
+    
+    const n=x=>{const v=Number(x);if(!isFinite(v))throw 0;return v;};
+    const g=(i,d)=>(i<f.length&&f[i]!=='')?n(f[i]):d;
+    const arr=(i,d)=>{const a=(i<f.length&&f[i]!=='')?String(f[i]).split(',').map(n):[];while(a.length<TIERS.length)a.push(d);return a.slice(0,TIERS.length);};
+    const ach={};(f[16]||'').split(',').filter(Boolean).forEach(id=>{if(ACH.some(a=>a.id===id))ach[id]=1;});
+    const off=f.length>17&&f[17]!==''?Math.max(0,(Date.now()-n(f[17]))/1000):0;
+    const inc=[0,0,0];if(f[22])String(f[22]).split(',').forEach((v,j)=>{if(j<3)inc[j]=n(v);});
+    Object.assign(S,{coin:g(1,0),ore:g(2,0),mnp:g(3,0),lv:Math.max(1,g(4,1)),exp:g(5,0),dur:g(6,10),broken:g(7,0)===1,cur:Math.min(TIERS.length-1,Math.max(0,Math.floor(g(8,0)))),expMul:g(9,1),maxBuy:g(10,0)===1,blastOn:g(11,0)===1,up:arr(12,0),cap:arr(13,20),base:arr(14,1),best:arr(15,0),gauge:Math.min(3600,g(18,0)+off/2),spdN:Math.min(10,Math.max(1,Math.floor(g(19,1)))),incOn:g(20,0)===1,blastLast:g(21,0),inc,ach});
+    $('nrng').value=S.spdN;$('msg').textContent='ロードした（オフライン'+ft(off)+' → ゲージ+'+ft(off/2)+'）';renderAch();ui();return true;
+  }catch(e){return false;}
+}
+$('sren').onclick=()=>{$('scode').value=makeCode();$('smsg').textContent='コードを更新しました';};
+$('scopy').onclick=()=>{
+  const t=$('scode');t.value=makeCode();t.select();
+  try{navigator.clipboard.writeText(t.value).catch(()=>document.execCommand('copy'));}catch(e){try{document.execCommand('copy');}catch(e2){}}
+  $('smsg').textContent='コピーを試しました。できない場合はコードを選択してコピーしてください。';
+};
+$('load').onclick=()=>{$('smsg').textContent=loadCode($('lcode').value)?'ロードしました':'セーブコードが正しくありません';};
+function ft(s){s=Math.floor(s);return Math.floor(s/3600)+':'+String(Math.floor(s%3600/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+function spd(){return S.spdN>1&&S.gauge>0?S.spdN:1;}
+function updSpeed(){
+  $('gtxt').textContent=ft(S.gauge);$('gfill').style.width=(S.gauge/36)+'%';$('nval').textContent=S.spdN;$('nuse').textContent=S.spdN-1;
+  $('spd').textContent=fmt(1.2**(S.lv-1)*spd()*spdF());
+  $('gstat').textContent=S.spdN<=1?'等倍で進行中':(S.gauge>0?'加速中 ×'+S.spdN:'ゲージ切れ（等倍）');
+}
+$('nrng').oninput=()=>{S.spdN=+$('nrng').value;updSpeed();};
+let lastT=performance.now();
+setInterval(()=>{
+  const now=performance.now(),dt=Math.min(1,(now-lastT)/1000);lastT=now;
+  if(S.spdN>1&&S.gauge>0)S.gauge=Math.max(0,S.gauge-(S.spdN-1)*dt);
+  updSpeed();
+},200);
+const upSum=()=>S.up.reduce((a,b)=>a+b,0);
+const oreF=()=>1.01**S.inc[0];
+const spdF=()=>1.003**S.inc[1];
+const expF=()=>S.inc[2]>0?Math.max(1,upSum()*S.inc[2]*0.001):1;
+const expGain=()=>2**S.cur*S.expMul*expF();
+let sgInc='',incArmed=-1,incTimer=0;
+const INC=[
+  {t:'獲得する鉱石量',d:'1.01の焼却前Lv乗'},
+  {t:'基礎ゲームスピード',d:'1.003の焼却前Lv乗'},
+  {t:'獲得EXP',d:'現在の強化合計×焼却前Lv×0.001（最低×1）'}
+];
+function renderInc(){
+  const sg=[S.incOn,S.lv,S.inc,upSum()].join('|');
+  if(sg===sgInc)return;sgInc=sg;
+  const box=$('inclist');box.innerHTML='<div class="ih">実行すると爆破を含む全てがリセットされます</div>';
+  INC.forEach((x,k)=>{
+    const b=document.createElement('button');b.className='ub incb';
+    const cur=k===0?fp(1.01**S.inc[0]):k===1?fp(1.003**S.inc[1]):fp(expF());
+    const nxt=k===0?fp(1.01**S.lv):k===1?fp(1.003**S.lv):'(強化合計×'+S.lv+'×0.001)';
+    b.innerHTML='<span>'+(k+1)+'. '+x.t+'</span><small>'+x.d+'</small><small>現在 ×'+cur+' → ×'+nxt+'</small>'+(S.inc[k]?'<small>前回Lv '+S.inc[k]+'</small>':'');
+    b.disabled=S.lv<S.inc[k];
+    b.onclick=()=>doInc(k,b);
+    box.appendChild(b);
+  });
+}
+function doInc(k,b){
+  if(S.lv<S.inc[k])return;
+  if(incArmed!==k){
+    incArmed=k;const s=document.createElement('small');s.textContent='もう一度押すと実行（全リセット）';b.appendChild(s);b.style.outline='3px solid #ef4444';
+    clearTimeout(incTimer);incTimer=setTimeout(()=>{incArmed=-1;sgInc='';renderInc();},3000);return;
+  }
+  incArmed=-1;clearTimeout(incTimer);
+  const L=S.lv;
+  Object.assign(S,{coin:0,ore:0,mnp:0,lv:1,exp:0,up:[0,0,0,0,0],cap:[20,20,20,20,20],base:[1,1,1,1,1],best:[0,0,0,0,0],expMul:1,blastOn:false,blastLast:0,cur:0,dur:10,broken:false});
+  S.inc[k]=L;sgUp='';sgBuy='';sgInc='';ui();
+}
+$('incb').onclick=()=>$('inclist').classList.toggle('hide');
+(function(){
+  const P=[['20,40 70,20 110,55 85,100 30,90','#5f3d21'],['140,15 200,30 215,80 160,95 130,60','#74502f'],['250,40 320,25 340,85 290,110 245,85','#623f23'],['15,150 80,135 105,190 60,225 10,205','#75512f'],['150,140 215,150 235,205 180,230 135,195','#5e3c20'],['270,160 335,150 350,215 305,245 260,215','#72502e'],['40,270 100,255 130,310 90,345 35,325','#643f22'],['175,265 240,275 255,330 200,350 165,315','#73502f'],['285,290 340,280 350,335 305,350','#5f3d21'],['115,110 138,104 144,127 120,134','#6f4a2b'],['235,120 258,114 265,137 241,144','#5f3d21']];
+  const svg='<svg xmlns="http://www.w3.org/2000/svg" width="360" height="360"><rect width="360" height="360" fill="#6b4426"/>'+P.map(p=>'<polygon points="'+p[0]+'" fill="'+p[1]+'"/>').join('')+'</svg>';
+  $('main').style.backgroundImage='url("data:image/svg+xml;utf8,'+encodeURIComponent(svg)+'")';
+})();
+renderAch();fit();
+ui();
+loop();
+</script>
+</body>
+</html>
